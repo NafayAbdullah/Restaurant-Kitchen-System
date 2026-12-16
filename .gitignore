@@ -1,0 +1,15 @@
+# Build artifacts
+build/
+*.o
+*.d
+
+# Qt / IDE
+*.user
+.vscode/
+.idea/
+
+# Runtime POSIX FIFOs
+/tmp/b3_*
+
+# Archives
+*.zip
