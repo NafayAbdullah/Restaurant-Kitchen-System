@@ -2,7 +2,6 @@
 
 **Course:** Operating Systems (BSCS — Section V-B)  
 **Project Title:** Restaurant Kitchen System  
-**Specification Reference:** `OS-Project_Proposal.pdf` (B3, Section V-B, 29 November 2026)
 
 ## Team Members
 
