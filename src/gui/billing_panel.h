@@ -3,6 +3,7 @@
 #include <QCheckBox>
 #include <QLabel>
 #include <QProgressBar>
+#include <QStackedWidget>
 #include <QTableWidget>
 #include <QTimer>
 #include <QWidget>
@@ -45,6 +46,7 @@ private:
     QProgressBar* bar_rider2_ = nullptr;
     QCheckBox* chk_auto_pay_ = nullptr;
     QTableWidget* bills_table_ = nullptr;
+    QStackedWidget* bills_stack_ = nullptr;
     QTimer* delivery_timer_ = nullptr;
 
     bool paused_ = false;

@@ -1,4 +1,5 @@
 #include "gui/kitchen_panel.h"
+#include "gui/ui_helpers.h"
 
 #include <QColor>
 #include <QFrame>
@@ -18,31 +19,30 @@ QTableWidget* createStationTable() {
     tbl->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     tbl->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
     tbl->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Stretch);
-    tbl->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    tbl->setAlternatingRowColors(true);
-    tbl->verticalHeader()->setVisible(false);
+    configureReadableTable(tbl);
     return tbl;
 }
 } // namespace
 
 KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
     auto* root = new QVBoxLayout(this);
-    root->setSpacing(14);
-    root->setContentsMargins(18, 16, 18, 16);
+    root->setSpacing(16);
+    root->setContentsMargins(24, 20, 24, 24);
 
     // Top Cards: Grill Station | Salad Station | Stoves & Scheduling
     auto* top_row = new QHBoxLayout;
-    top_row->setSpacing(12);
+    top_row->setSpacing(14);
 
     // Grill Card
     auto* grill_card = new QFrame;
     grill_card->setObjectName("Card");
     auto* grill_lay = new QVBoxLayout(grill_card);
-    grill_lay->setContentsMargins(16, 12, 16, 12);
+    grill_lay->setContentsMargins(18, 14, 18, 14);
+    grill_lay->setSpacing(6);
     auto* grill_title = new QLabel("Grill Station (cook_station)");
     grill_title->setObjectName("CardTitle");
     lbl_grill_state_ = new QLabel("STARTING");
-    lbl_grill_state_->setStyleSheet("font-size:15px; font-weight:700; color:#F59E0B;");
+    lbl_grill_state_->setStyleSheet("font-size:18px; font-weight:700; color:#F59E0B;");
     lbl_grill_queue_ = new QLabel("Pending Queue: 0 tickets");
     lbl_grill_queue_->setObjectName("MutedText");
     grill_lay->addWidget(grill_title);
@@ -53,11 +53,12 @@ KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
     auto* salad_card = new QFrame;
     salad_card->setObjectName("Card");
     auto* salad_lay = new QVBoxLayout(salad_card);
-    salad_lay->setContentsMargins(16, 12, 16, 12);
+    salad_lay->setContentsMargins(18, 14, 18, 14);
+    salad_lay->setSpacing(6);
     auto* salad_title = new QLabel("Salad Station (cook_station)");
     salad_title->setObjectName("CardTitle");
     lbl_salad_state_ = new QLabel("STARTING");
-    lbl_salad_state_->setStyleSheet("font-size:15px; font-weight:700; color:#F59E0B;");
+    lbl_salad_state_->setStyleSheet("font-size:18px; font-weight:700; color:#F59E0B;");
     lbl_salad_queue_ = new QLabel("Pending Queue: 0 tickets");
     lbl_salad_queue_->setObjectName("MutedText");
     salad_lay->addWidget(salad_title);
@@ -68,10 +69,11 @@ KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
     auto* sched_card = new QFrame;
     sched_card->setObjectName("Card");
     auto* sched_lay = new QVBoxLayout(sched_card);
-    sched_lay->setContentsMargins(16, 12, 16, 12);
+    sched_lay->setContentsMargins(18, 14, 18, 14);
+    sched_lay->setSpacing(8);
     auto* sched_hdr_row = new QHBoxLayout;
     lbl_stoves_ = new QLabel("Stove Slots (Semaphore): 2 / 2 Free");
-    lbl_stoves_->setStyleSheet("font-size:13px; font-weight:700; color:#22C55E;");
+    lbl_stoves_->setStyleSheet("font-size:16px; font-weight:700; color:#22C55E;");
     combo_sched_ = new QComboBox;
     combo_sched_->addItem("SJF");
     combo_sched_->addItem("FCFS");
@@ -81,7 +83,8 @@ KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
     sched_hdr_row->addWidget(new QLabel("Policy:"));
     sched_hdr_row->addWidget(combo_sched_);
 
-    lbl_sched_desc_ = new QLabel("SJF: Dispatches shortest cook-time dish first to minimize average waiting time.");
+    lbl_sched_desc_ = new QLabel(
+        "SJF: Dispatches shortest cook-time dish first to minimize average waiting time.");
     lbl_sched_desc_->setWordWrap(true);
     lbl_sched_desc_->setObjectName("MutedText");
     sched_lay->addLayout(sched_hdr_row);
@@ -94,27 +97,33 @@ KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
 
     // Separate Grill and Salad Station Ticket Tables
     auto* stations_row = new QHBoxLayout;
-    stations_row->setSpacing(12);
+    stations_row->setSpacing(14);
 
     auto* grill_box = new QFrame;
     grill_box->setObjectName("Card");
     auto* g_lay = new QVBoxLayout(grill_box);
-    g_lay->setContentsMargins(14, 12, 14, 14);
+    g_lay->setContentsMargins(18, 14, 18, 16);
+    g_lay->setSpacing(10);
     auto* g_hdr = new QLabel("Grill Station Tickets");
     g_hdr->setObjectName("SectionHeader");
     grill_table_ = createStationTable();
+    grill_stack_ = wrapTableWithEmptyState(
+        grill_table_, "No active Grill dishes right now.");
     g_lay->addWidget(g_hdr);
-    g_lay->addWidget(grill_table_, 1);
+    g_lay->addWidget(grill_stack_, 1);
 
     auto* salad_box = new QFrame;
     salad_box->setObjectName("Card");
     auto* s_lay = new QVBoxLayout(salad_box);
-    s_lay->setContentsMargins(14, 12, 14, 14);
+    s_lay->setContentsMargins(18, 14, 18, 16);
+    s_lay->setSpacing(10);
     auto* s_hdr = new QLabel("Salad Station Tickets");
     s_hdr->setObjectName("SectionHeader");
     salad_table_ = createStationTable();
+    salad_stack_ = wrapTableWithEmptyState(
+        salad_table_, "No active Salad dishes right now.");
     s_lay->addWidget(s_hdr);
-    s_lay->addWidget(salad_table_, 1);
+    s_lay->addWidget(salad_stack_, 1);
 
     stations_row->addWidget(grill_box, 1);
     stations_row->addWidget(salad_box, 1);
@@ -122,12 +131,13 @@ KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
 
     // Bottom Row: Completed Dishes | Orders Ready for Billing (/tmp/b3_ready)
     auto* bottom_row = new QHBoxLayout;
-    bottom_row->setSpacing(12);
+    bottom_row->setSpacing(14);
 
     auto* comp_box = new QFrame;
     comp_box->setObjectName("Card");
     auto* c_lay = new QVBoxLayout(comp_box);
-    c_lay->setContentsMargins(14, 12, 14, 14);
+    c_lay->setContentsMargins(18, 14, 18, 16);
+    c_lay->setSpacing(10);
     auto* c_hdr = new QLabel("Completed Dishes");
     c_hdr->setObjectName("SectionHeader");
     completed_dishes_table_ = new QTableWidget(0, 4);
@@ -136,16 +146,17 @@ KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
     completed_dishes_table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     completed_dishes_table_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     completed_dishes_table_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-    completed_dishes_table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    completed_dishes_table_->setAlternatingRowColors(true);
-    completed_dishes_table_->verticalHeader()->setVisible(false);
+    configureReadableTable(completed_dishes_table_);
+    completed_stack_ = wrapTableWithEmptyState(
+        completed_dishes_table_, "Completed dishes will appear here as stations finish cooking.");
     c_lay->addWidget(c_hdr);
-    c_lay->addWidget(completed_dishes_table_, 1);
+    c_lay->addWidget(completed_stack_, 1);
 
     auto* ready_box = new QFrame;
     ready_box->setObjectName("Card");
     auto* r_lay = new QVBoxLayout(ready_box);
-    r_lay->setContentsMargins(14, 12, 14, 14);
+    r_lay->setContentsMargins(18, 14, 18, 16);
+    r_lay->setSpacing(10);
     auto* r_hdr = new QLabel("Orders Ready for Billing (/tmp/b3_ready)");
     r_hdr->setObjectName("SectionHeader");
     ready_table_ = new QTableWidget(0, 4);
@@ -154,11 +165,11 @@ KitchenPanel::KitchenPanel(QWidget* parent) : QWidget(parent) {
     ready_table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     ready_table_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     ready_table_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
-    ready_table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    ready_table_->setAlternatingRowColors(true);
-    ready_table_->verticalHeader()->setVisible(false);
+    configureReadableTable(ready_table_);
+    ready_stack_ = wrapTableWithEmptyState(
+        ready_table_, "Orders ready for billing will appear here once all dishes complete.");
     r_lay->addWidget(r_hdr);
-    r_lay->addWidget(ready_table_, 1);
+    r_lay->addWidget(ready_stack_, 1);
 
     bottom_row->addWidget(comp_box, 1);
     bottom_row->addWidget(ready_box, 1);
@@ -188,7 +199,7 @@ void KitchenPanel::setStationStatus(const QString& station, const QString& state
                   : (state == "PAUSED")  ? "#EAB308"
                                          : "#EF4444";
     target->setText(QString("PID %1  •  %2").arg(pid).arg(state));
-    target->setStyleSheet(QString("font-size:15px; font-weight:700; color:%1;").arg(color));
+    target->setStyleSheet(QString("font-size:18px; font-weight:700; color:%1;").arg(color));
 }
 
 void KitchenPanel::setKitchenStats(int grill_q, int salad_q, int stoves_free, int policy) {
@@ -196,8 +207,8 @@ void KitchenPanel::setKitchenStats(int grill_q, int salad_q, int stoves_free, in
     lbl_salad_queue_->setText(QString("Pending Queue: %1 ticket(s)").arg(salad_q));
     lbl_stoves_->setText(QString("Stove Slots (Semaphore): %1 / 2 Free").arg(stoves_free));
     lbl_stoves_->setStyleSheet(
-        stoves_free == 0 ? "font-size:13px; font-weight:700; color:#F59E0B;"
-                         : "font-size:13px; font-weight:700; color:#22C55E;");
+        stoves_free == 0 ? "font-size:16px; font-weight:700; color:#F59E0B;"
+                         : "font-size:16px; font-weight:700; color:#22C55E;");
 
     QString expected = (policy == 0) ? "FCFS" : "SJF";
     if (combo_sched_->currentText() != expected) {
@@ -209,7 +220,9 @@ void KitchenPanel::setKitchenStats(int grill_q, int salad_q, int stoves_free, in
 
 void KitchenPanel::onDishEvent(int order_id, int dish_seq, const QString& station,
                                const QString& item_name, int cook_time_ms, const QString& status) {
-    QTableWidget* tbl = station.contains("salad", Qt::CaseInsensitive) ? salad_table_ : grill_table_;
+    bool is_salad = station.contains("salad", Qt::CaseInsensitive);
+    QTableWidget* tbl = is_salad ? salad_table_ : grill_table_;
+    QStackedWidget* stk = is_salad ? salad_stack_ : grill_stack_;
     auto key = std::make_pair(order_id, dish_seq);
 
     if (active_dishes_.find(key) == active_dishes_.end()) {
@@ -231,6 +244,7 @@ void KitchenPanel::onDishEvent(int order_id, int dish_seq, const QString& statio
         tbl->setCellWidget(r, 4, bar);
 
         active_dishes_[key] = {tbl, r, cook_time_ms, 0, status == "DONE", bar};
+        syncTableEmptyState(stk, tbl);
     } else if (status == "DONE") {
         auto& info = active_dishes_[key];
         info.done = true;
@@ -243,6 +257,7 @@ void KitchenPanel::onDishEvent(int order_id, int dish_seq, const QString& statio
         completed_dishes_table_->setItem(0, 1, new QTableWidgetItem(station));
         completed_dishes_table_->setItem(0, 2, new QTableWidgetItem(item_name));
         completed_dishes_table_->setItem(0, 3, new QTableWidgetItem(QString("%1 ms").arg(cook_time_ms)));
+        syncTableEmptyState(completed_stack_, completed_dishes_table_);
     }
 }
 
@@ -255,6 +270,7 @@ void KitchenPanel::onOrderReady(int order_id, int table_no, int wait_ms) {
     auto* st_item = new QTableWidgetItem("READY → /tmp/b3_ready");
     st_item->setForeground(QColor("#22C55E"));
     ready_table_->setItem(0, 3, st_item);
+    syncTableEmptyState(ready_stack_, ready_table_);
 }
 
 void KitchenPanel::onProgressTick() {

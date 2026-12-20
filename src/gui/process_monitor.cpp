@@ -1,4 +1,5 @@
 #include "gui/process_monitor.h"
+#include "gui/ui_helpers.h"
 
 #include <QColor>
 #include <QFrame>
@@ -9,43 +10,24 @@
 
 namespace b3::gui {
 
-namespace {
-QFrame* makeProcStatCard(const QString& title, const QString& init_val,
-                         const QString& color, QLabel** out_val) {
-    auto* card = new QFrame;
-    card->setObjectName("Card");
-    auto* lay = new QVBoxLayout(card);
-    lay->setContentsMargins(14, 10, 14, 10);
-    lay->setSpacing(4);
-    auto* t = new QLabel(title);
-    t->setObjectName("CardTitle");
-    auto* v = new QLabel(init_val);
-    v->setStyleSheet(QString("font-size:20px; font-weight:700; color:%1;").arg(color));
-    lay->addWidget(t);
-    lay->addWidget(v);
-    *out_val = v;
-    return card;
-}
-} // namespace
-
 ProcessMonitorPanel::ProcessMonitorPanel(QWidget* parent) : QWidget(parent) {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(18, 16, 18, 16);
-    root->setSpacing(12);
+    root->setContentsMargins(24, 20, 24, 24);
+    root->setSpacing(16);
 
     auto* summary_row = new QHBoxLayout;
-    summary_row->setSpacing(12);
-    summary_row->addWidget(makeProcStatCard("Tracked Processes", "0", "#F8FAFC", &lbl_total_), 1);
-    summary_row->addWidget(makeProcStatCard("Running", "0", "#22C55E", &lbl_running_), 1);
-    summary_row->addWidget(makeProcStatCard("Paused (SIGSTOP)", "0", "#EAB308", &lbl_paused_), 1);
-    summary_row->addWidget(makeProcStatCard("Terminated / Reaped", "0", "#EF4444", &lbl_down_), 1);
+    summary_row->setSpacing(14);
+    summary_row->addWidget(createMetricCard("Tracked Processes", "0", "#F8FAFC", &lbl_total_, 28), 1);
+    summary_row->addWidget(createMetricCard("Running", "0", "#22C55E", &lbl_running_, 28), 1);
+    summary_row->addWidget(createMetricCard("Paused (SIGSTOP)", "0", "#EAB308", &lbl_paused_, 28), 1);
+    summary_row->addWidget(createMetricCard("Terminated / Reaped", "0", "#EF4444", &lbl_down_, 28), 1);
     root->addLayout(summary_row);
 
     auto* table_card = new QFrame;
     table_card->setObjectName("Card");
     auto* table_lay = new QVBoxLayout(table_card);
-    table_lay->setContentsMargins(14, 12, 14, 14);
-    table_lay->setSpacing(8);
+    table_lay->setContentsMargins(18, 16, 18, 18);
+    table_lay->setSpacing(10);
 
     auto* hdr = new QLabel("Live OS Process Table (Coordinators & Fork+Exec Workers)");
     hdr->setObjectName("SectionHeader");
@@ -62,10 +44,12 @@ ProcessMonitorPanel::ProcessMonitorPanel(QWidget* parent) : QWidget(parent) {
     proc_table_->horizontalHeader()->setSectionResizeMode(5, QHeaderView::ResizeToContents);
     proc_table_->horizontalHeader()->setSectionResizeMode(6, QHeaderView::ResizeToContents);
     proc_table_->horizontalHeader()->setSectionResizeMode(7, QHeaderView::Stretch);
-    proc_table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    proc_table_->setAlternatingRowColors(true);
-    proc_table_->verticalHeader()->setVisible(false);
-    table_lay->addWidget(proc_table_, 1);
+    configureReadableTable(proc_table_);
+
+    proc_stack_ = wrapTableWithEmptyState(
+        proc_table_,
+        "Waiting for coordinator and worker processes to register...");
+    table_lay->addWidget(proc_stack_, 1);
 
     root->addWidget(table_card, 1);
 }
@@ -104,6 +88,7 @@ void ProcessMonitorPanel::upsertProcess(int pid, int ppid, int pgid,
     proc_table_->setItem(target_row, 6, new QTableWidgetItem(QString::number(exit_status)));
     proc_table_->setItem(target_row, 7, new QTableWidgetItem(avail));
 
+    syncTableEmptyState(proc_stack_, proc_table_);
     refreshCounts();
 }
 
@@ -156,14 +141,14 @@ int ProcessMonitorPanel::countRunningInModule(const QString& module_prefix,
 
 SystemLogsPanel::SystemLogsPanel(QWidget* parent) : QWidget(parent) {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(18, 16, 18, 16);
-    root->setSpacing(12);
+    root->setContentsMargins(24, 20, 24, 24);
+    root->setSpacing(14);
 
     auto* table_card = new QFrame;
     table_card->setObjectName("Card");
     auto* table_lay = new QVBoxLayout(table_card);
-    table_lay->setContentsMargins(14, 12, 14, 14);
-    table_lay->setSpacing(10);
+    table_lay->setContentsMargins(18, 16, 18, 18);
+    table_lay->setSpacing(12);
 
     auto* top_row = new QHBoxLayout;
     auto* hdr = new QLabel("System Event Logs (Fork/Exec, IPC, Signals, Sync, Scheduling, Billing)");
@@ -195,10 +180,12 @@ SystemLogsPanel::SystemLogsPanel(QWidget* parent) : QWidget(parent) {
     logs_table_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
     logs_table_->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
     logs_table_->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
-    logs_table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    logs_table_->setAlternatingRowColors(true);
-    logs_table_->verticalHeader()->setVisible(false);
-    table_lay->addWidget(logs_table_, 1);
+    configureReadableTable(logs_table_);
+
+    logs_stack_ = wrapTableWithEmptyState(
+        logs_table_,
+        "No system log entries yet.\nEvents from POSIX workers, FIFOs, signals, and billing will stream here.");
+    table_lay->addWidget(logs_stack_, 1);
 
     root->addWidget(table_card, 1);
 }
@@ -235,6 +222,7 @@ void SystemLogsPanel::appendLog(const QString& timestamp, const QString& module,
     while (logs_table_->rowCount() > 300) {
         logs_table_->removeRow(logs_table_->rowCount() - 1);
     }
+    syncTableEmptyState(logs_stack_, logs_table_);
 }
 
 void SystemLogsPanel::onFilterChanged(const QString& severity) {
@@ -247,6 +235,7 @@ void SystemLogsPanel::onFilterChanged(const QString& severity) {
 
 void SystemLogsPanel::onClearClicked() {
     logs_table_->setRowCount(0);
+    syncTableEmptyState(logs_stack_, logs_table_);
 }
 
 } // namespace b3::gui

@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <libgen.h>
 #include <mutex>
+#include <poll.h>
 #include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -65,6 +66,65 @@ int readExact(int fd, void* buf, size_t n) {
         total += static_cast<size_t>(r);
     }
     return 1;
+}
+
+int readFromFifoPoll(const char* path, int& fd, volatile sig_atomic_t* running,
+                     void* buf, size_t n) {
+    if (fd < 0) {
+        fd = ::open(path, O_RDONLY | O_NONBLOCK);
+        if (fd < 0) {
+            if (!*running) return -1;
+            usleep(50000);
+            return -2;
+        }
+    }
+
+    struct pollfd pfd{};
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    int rc = ::poll(&pfd, 1, 100);
+    if (rc == 0) {
+        return -2; // 100ms timeout -> caller checks *running
+    }
+    if (rc < 0) {
+        if (errno == EINTR) {
+            return -2;
+        }
+        ::close(fd);
+        fd = -1;
+        return -1;
+    }
+
+    if (pfd.revents & POLLIN) {
+        // Switch fd to blocking briefly so readExact finishes the full struct cleanly
+        int flags = ::fcntl(fd, F_GETFL, 0);
+        if (flags >= 0 && (flags & O_NONBLOCK)) {
+            ::fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
+        }
+        int r = readExact(fd, buf, n);
+        if (flags >= 0 && (flags & O_NONBLOCK)) {
+            ::fcntl(fd, F_SETFL, flags);
+        }
+        if (r == 0) {
+            ::close(fd);
+            fd = -1;
+            return 0;
+        }
+        if (r < 0) {
+            ::close(fd);
+            fd = -1;
+            return -1;
+        }
+        return 1;
+    }
+
+    if (pfd.revents & (POLLHUP | POLLERR | POLLNVAL)) {
+        ::close(fd);
+        fd = -1;
+        return 0;
+    }
+
+    return -2;
 }
 
 int writeExact(int fd, const void* buf, size_t n) {

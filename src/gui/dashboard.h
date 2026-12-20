@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QLabel>
+#include <QStackedWidget>
 #include <QTableWidget>
 #include <QWidget>
 
@@ -38,7 +39,9 @@ private:
     QLabel* lbl_pause_banner_ = nullptr;
 
     QTableWidget* recent_orders_table_ = nullptr;
+    QStackedWidget* recent_orders_stack_ = nullptr;
     QTableWidget* events_table_ = nullptr;
+    QStackedWidget* events_stack_ = nullptr;
 
     int terminals_up_ = 0;
     int stations_up_ = 0;

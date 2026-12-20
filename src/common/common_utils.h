@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/messages.h"
+#include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -22,6 +23,11 @@ void unlinkAllFifos();
 // Read exactly n bytes from fd, retrying across EINTR.
 // Returns: 1 on success, 0 on clean EOF, -1 on error.
 int readExact(int fd, void* buf, size_t n);
+
+// Non-blocking FIFO poll + read helper that wakes every 100 ms to check *running.
+// Returns: 1 = message read, 0 = writer closed (EOF), -1 = fatal error, -2 = timeout/retry.
+int readFromFifoPoll(const char* path, int& fd, volatile sig_atomic_t* running,
+                     void* buf, size_t n);
 
 // Write exactly n bytes to fd, retrying across EINTR.
 // Returns: 1 on success, -1 on error (including EPIPE).

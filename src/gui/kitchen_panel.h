@@ -3,6 +3,7 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QProgressBar>
+#include <QStackedWidget>
 #include <QTableWidget>
 #include <QTimer>
 #include <QWidget>
@@ -48,9 +49,13 @@ private:
     QComboBox* combo_sched_ = nullptr;
 
     QTableWidget* grill_table_ = nullptr;
+    QStackedWidget* grill_stack_ = nullptr;
     QTableWidget* salad_table_ = nullptr;
+    QStackedWidget* salad_stack_ = nullptr;
     QTableWidget* completed_dishes_table_ = nullptr;
+    QStackedWidget* completed_stack_ = nullptr;
     QTableWidget* ready_table_ = nullptr;
+    QStackedWidget* ready_stack_ = nullptr;
 
     QTimer* progress_timer_ = nullptr;
     bool paused_ = false;

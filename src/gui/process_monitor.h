@@ -2,6 +2,7 @@
 
 #include <QComboBox>
 #include <QLabel>
+#include <QStackedWidget>
 #include <QTableWidget>
 #include <QWidget>
 
@@ -26,6 +27,7 @@ private:
     QLabel* lbl_paused_ = nullptr;
     QLabel* lbl_down_ = nullptr;
     QTableWidget* proc_table_ = nullptr;
+    QStackedWidget* proc_stack_ = nullptr;
 };
 
 class SystemLogsPanel : public QWidget {
@@ -44,6 +46,7 @@ private slots:
 private:
     QComboBox* combo_severity_ = nullptr;
     QTableWidget* logs_table_ = nullptr;
+    QStackedWidget* logs_stack_ = nullptr;
 };
 
 } // namespace b3::gui

@@ -187,27 +187,17 @@ void* dispatcherThread(void* arg) {
 
     int orders_fd = -1;
     while (g_running) {
-        if (orders_fd < 0) {
-            orders_fd = open(b3::FIFO_ORDERS, O_RDONLY);
-            if (orders_fd < 0) {
-                if (errno == EINTR && !g_running) break;
-                usleep(50000);
-                continue;
-            }
-        }
-
         b3::OrderMessage order{};
-        int r = b3::readExact(orders_fd, &order, sizeof(order));
+        int r = b3::readFromFifoPoll(b3::FIFO_ORDERS, orders_fd, &g_running, &order, sizeof(order));
+        if (r == -2) {
+            continue;
+        }
         if (r == 0) {
-            close(orders_fd);
-            orders_fd = -1;
             usleep(50000);
             continue;
         }
         if (r < 0) {
             if (!g_running) break;
-            close(orders_fd);
-            orders_fd = -1;
             usleep(50000);
             continue;
         }
@@ -472,27 +462,17 @@ void* ctlListenerThread(void* arg) {
     int ctl_fd = -1;
 
     while (g_running) {
-        if (ctl_fd < 0) {
-            ctl_fd = open(b3::FIFO_CTL, O_RDONLY);
-            if (ctl_fd < 0) {
-                if (errno == EINTR && !g_running) break;
-                usleep(50000);
-                continue;
-            }
-        }
-
         b3::ControlCommand cmd{};
-        int r = b3::readExact(ctl_fd, &cmd, sizeof(cmd));
+        int r = b3::readFromFifoPoll(b3::FIFO_CTL, ctl_fd, &g_running, &cmd, sizeof(cmd));
+        if (r == -2) {
+            continue;
+        }
         if (r == 0) {
-            close(ctl_fd);
-            ctl_fd = -1;
             usleep(50000);
             continue;
         }
         if (r < 0) {
             if (!g_running) break;
-            close(ctl_fd);
-            ctl_fd = -1;
             continue;
         }
 
@@ -656,10 +636,10 @@ int main(int argc, char* argv[]) {
 
     for (int i = 0; i < 2; ++i) {
         if (ctx.stations[i].to_station_fd >= 0) {
-            close(ctx->stations[i].to_station_fd);
+            close(ctx.stations[i].to_station_fd);
             ctx.stations[i].to_station_fd = -1;
         }
-        if (ctx.stations[i].alive && ctx->stations[i].pid > 0) {
+        if (ctx.stations[i].alive && ctx.stations[i].pid > 0) {
             kill(ctx.stations[i].pid, SIGCONT);
             kill(ctx.stations[i].pid, SIGTERM);
         }
@@ -671,11 +651,6 @@ int main(int argc, char* argv[]) {
             waitpid(ctx.stations[i].pid, &st, 0);
         }
     }
-
-    pthread_kill(disp_tid, SIGINT);
-    pthread_kill(cook_tid, SIGINT);
-    pthread_kill(station_tid, SIGINT);
-    pthread_kill(ctl_tid, SIGINT);
 
     pthread_join(disp_tid, nullptr);
     pthread_join(cook_tid, nullptr);
