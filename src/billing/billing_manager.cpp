@@ -261,18 +261,14 @@ void* billingThread(void* arg) {
     b3::emitLog(ctx->telemetry_fd, "Billing", "THREAD_START", getpid(), "INFO",
                 "billing_thread started (reading /tmp/b3_ready)");
 
-    int ready_fd = open(b3::FIFO_READY, O_RDONLY);
-    if (ready_fd < 0) {
-        if (g_running) {
-            b3::emitLog(ctx->telemetry_fd, "Billing", "FIFO_ERROR", getpid(), "ERROR",
-                        std::string("Failed opening /tmp/b3_ready: ") + std::strerror(errno));
-        }
-        return nullptr;
-    }
+    int ready_fd = -1;
 
     while (g_running) {
         b3::ReadyOrderMessage ready{};
-        int r = b3::readExact(ready_fd, &ready, sizeof(ready));
+        int r = b3::readFromFifoPoll(b3::FIFO_READY, ready_fd, &g_running, &ready, sizeof(ready));
+        if (r == -2) {
+            continue;
+        }
         if (r == 0) {
             // Kitchen closed /tmp/b3_ready cleanly -> log EOF and exit without crashing.
             b3::emitLog(ctx->telemetry_fd, "Billing", "FIFO_EOF", getpid(), "WARN",
@@ -335,7 +331,7 @@ void* billingThread(void* arg) {
         }
     }
 
-    close(ready_fd);
+    if (ready_fd >= 0) close(ready_fd);
     return nullptr;
 }
 
@@ -612,7 +608,6 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    pthread_kill(billing_tid, SIGINT);
     pthread_join(billing_tid, nullptr);
 
     for (int i = 0; i < 20 && !ctx.tracker_done; ++i) {
